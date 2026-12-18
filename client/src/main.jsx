@@ -48,42 +48,137 @@ function PublicSite({ theme, onToggleTheme }) {
   const [items, setItems] = useState([]);
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeExpertise, setActiveExpertise] = useState(null);
+  const [activeSection, setActiveSection] = useState(() => window.location.hash.replace('#', '') || 'home');
+  const [sectionHistory, setSectionHistory] = useState([]);
+  const [activeDetail, setActiveDetail] = useState(null);
   useEffect(() => { request('/api/public/content').then(setItems).catch(() => setError('The portfolio content service is not connected yet.')); }, []);
+  useEffect(() => {
+    const sync = () => {
+      setActiveSection(window.location.hash.replace('#', '') || 'home');
+      setSectionHistory(current => current.slice(0, -1));
+      setActiveDetail(null);
+    };
+    window.addEventListener('popstate', sync);
+    return () => { window.removeEventListener('popstate', sync); };
+  }, []);
+  useEffect(() => {
+    const close = e => { if (e.key === 'Escape') setActiveDetail(null); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, []);
   const profile = items.find(x => x.type === 'profile');
   const visibility = profile?.data?.visibility || {};
-  const groups = ['education', 'skill', 'certification', 'experience', 'project', 'activity'];
-  const labels = { education: 'Education', project: 'Selected Projects', certification: 'Certifications & Training', experience: 'Experience', skill: 'Technical Expertise', activity: 'Leadership & Activities' };
-  return <><header className="top"><a className="brand" href="#home" onClick={() => setMenuOpen(false)}>MK<span>.</span></a><button className="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>{menuOpen ? '✕' : '☰'}</button><nav className={menuOpen ? 'open' : ''} onClick={() => setMenuOpen(false)}><a href="#about">About</a><a href="#education">Education</a><a href="#expertise">Expertise</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#certifications">Certifications</a><a href="#gallery">Gallery</a><a href="#contact">Contact</a></nav><ThemeToggle theme={theme} onToggle={onToggleTheme}/></header>
-    <main><section className="hero" id="home"><div className="hero-shell"><div className="hero-copy"><p className="eyebrow">COMPUTER SCIENCE · CYBERSECURITY · NETWORKING</p><h1>Miyawa <span>Kennedy</span></h1><h2>{profile?.data?.headline || 'Computer Science Graduate | CCFA | Cybersecurity & Network Security'}</h2><p>{profile?.summary || 'I build, support and explore technology across cybersecurity, digital forensics, network infrastructure, software development and data analytics.'}</p><div className="actions"><a className="btn primary" href="#projects">Explore my work</a><a className="btn outline" href="#contact">Get in touch</a></div><div className="hero-meta">{visibility.location !== false && profile?.data?.location ? `${profile.data.location} · ` : ''}Available for professional opportunities</div></div><div className="hero-art">{profile?.data?.profileImageUrl ? <img className="profile-portrait" src={profile.data.profileImageUrl} alt="Miyawa Kennedy"/> : <div className="orb"><span>MK</span></div>}<div className="float-card"><b>CCFA</b><small>Computer Forensics</small></div><div className="float-card second"><b>SECURITY</b><small>Think · Test · Protect</small></div></div></div></section>
-    <section id="about"><div className="section-shell"><p className="eyebrow">01 / PROFILE</p><h2>About me</h2><p className="lead">{profile?.body || 'A Computer Science graduate with practical exposure to ICT support, network troubleshooting, cybersecurity assessment and technical projects. Interested in building reliable systems and strengthening digital security.'}</p></div></section>
-    {error && <div className="notice notice-wrap">{error} Add and publish your profile content from the admin panel when the API is running.</div>}
-    {groups.map((type, index) => { const records = items.filter(x => x.type === type); return <section id={type === 'education' ? 'education' : type === 'skill' ? 'expertise' : type === 'experience' ? 'experience' : type === 'project' ? 'projects' : type === 'certification' ? 'certifications' : 'activities'} key={type}><div className="section-shell"><p className="eyebrow">0{index + 2} / {type.toUpperCase()}</p><h2>{labels[type]}</h2>{records.length ? <div className="cards">{records.map(item => <article className={`card card-${item.type}`} key={item._id}>{item.data?.imageUrl && (item.type === 'certification' && /\.pdf($|\?)/i.test(item.data.imageUrl) ? <a className="text-link card-file" href={item.data.imageUrl} target="_blank" rel="noreferrer">View certificate PDF ↗</a> : <img src={item.data.imageUrl} alt={item.title}/>)}{Array.isArray(item.data?.galleryImages) && item.data.galleryImages.length > 0 && <div className="project-gallery">{item.data.galleryImages.map((url, i) => <img key={url + i} src={url} alt={`${item.title} screenshot ${i + 1}`}/>)}</div>}<div className="card-inner"><p className="tag">{item.data?.issuer || item.data?.organisation || item.data?.category || type}</p><h3>{item.title}</h3><p>{item.summary}</p>{item.body && <p className="muted">{item.body}</p>}{item.data?.technologies && <div className="chips">{(Array.isArray(item.data.technologies) ? item.data.technologies : String(item.data.technologies).split(',')).map(t => <span key={t}>{t}</span>)}</div>}{item.data?.repositoryVisibility === 'Private' && <small className="muted">Private repository · Selected evidence available on request</small>}{item.type === 'skill' ? <button type="button" className="text-link detail-trigger" onClick={() => setActiveExpertise(item)}>View Details →</button> : item.data?.url && <a className="text-link" href={item.data.url} target="_blank" rel="noreferrer">View details ↗</a>}</div></article>)}</div> : <p className="muted empty-state">Content will appear here once added and published in the admin panel.</p>}</div></section>; })}
-    {activeExpertise && <div className="expertise-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setActiveExpertise(null); }}><section className="expertise-modal" role="dialog" aria-modal="true" aria-labelledby="expertise-modal-title"><button type="button" className="modal-close" aria-label="Close details" onClick={() => setActiveExpertise(null)}>×</button><p className="eyebrow">TECHNICAL EXPERTISE</p><h2 id="expertise-modal-title">{activeExpertise.title}</h2><div className="modal-accent"/>{activeExpertise.summary && <p className="modal-intro">{activeExpertise.summary}</p>}{activeExpertise.body && <div className="modal-description">{activeExpertise.body.split('\n').map((line, i) => <p key={i}>{line}</p>)}</div>}{Array.isArray(activeExpertise.data?.detailSections) && activeExpertise.data.detailSections.map((section, i) => <div className="modal-detail-section" key={i}><h3>{section.heading || section.title || `Details ${i + 1}`}</h3>{section.description && <p>{section.description}</p>}{Array.isArray(section.items) && <ul>{section.items.map((entry, j) => <li key={j}>{entry}</li>)}</ul>}</div>)}{activeExpertise.data?.technologies && <div className="modal-detail-section"><h3>Tools & technologies</h3><div className="chips">{(Array.isArray(activeExpertise.data.technologies) ? activeExpertise.data.technologies : String(activeExpertise.data.technologies).split(',')).map(t => <span key={t}>{t.trim()}</span>)}</div></div>}</section></div>}
-    {items.some(item => Array.isArray(item.data?.generalGalleryImages) && item.data.generalGalleryImages.length) && <section id="gallery"><div className="section-shell"><p className="eyebrow">07 / GALLERY</p><h2>Technical gallery</h2><div className="public-gallery">{items.flatMap(item => (item.data?.generalGalleryImages || []).map((url, i) => <img key={`${item._id}-${i}`} src={url} alt={`${item.title} gallery image ${i + 1}`}/>))}</div></div></section>}
-    <section id="contact" className="contact"><div className="section-shell contact-panel">
-      <p className="eyebrow">08 / CONTACT</p>
-      <h2>Let's connect.</h2>
-      <p className="contact-intro">{profile?.data?.contactDescription || 'For professional opportunities, technical collaboration and enquiries, feel free to reach out.'}</p>
-      <div className="contact-grid">
-        {visibility.email !== false && profile?.data?.email && <a className="contact-item" href={`mailto:${profile.data.email}`}>
-          <span className="contact-icon email-icon"><ContactIcon type="email" /></span>
-          <span className="contact-copy"><small>Email</small><strong>{profile.data.email}</strong></span>
-        </a>}
-        {visibility.phone !== false && profile?.data?.phone && <a className="contact-item" href={`tel:${String(profile.data.phone).replace(/[^+\d]/g, '')}`}>
-          <span className="contact-icon phone-icon"><ContactIcon type="phone" /></span>
-          <span className="contact-copy"><small>Phone</small><strong>{profile.data.phone}</strong></span>
-        </a>}
-        {visibility.location !== false && profile?.data?.location && <div className="contact-item contact-location">
-          <span className="contact-icon location-icon"><ContactIcon type="location" /></span>
-          <span className="contact-copy"><small>Location</small><strong>{profile.data.location}</strong></span>
+  const groups = [
+    { type: 'education', id: 'education', label: 'Education', eyebrow: '02 / EDUCATION' },
+    { type: 'skill', id: 'expertise', label: 'Expertise & Skills', eyebrow: '03 / EXPERTISE' },
+    { type: 'experience', id: 'experience', label: 'Experience', eyebrow: '04 / EXPERIENCE' },
+    { type: 'project', id: 'projects', label: 'Projects', eyebrow: '05 / PROJECTS' },
+    { type: 'certification', id: 'certifications', label: 'Certifications', eyebrow: '06 / CERTIFICATIONS' },
+    { type: 'activity', id: 'leadership', label: 'Leadership & Activities', eyebrow: '07 / LEADERSHIP' }
+  ];
+  const galleryImages = items.flatMap(item => (item.data?.generalGalleryImages || []).map((url, i) => ({ url, key: `${item._id}-${i}`, title: item.title })));
+  const navItems = [
+    { id: 'home', label: 'Home' }, { id: 'about', label: 'About' },
+    ...groups.map(({ id, label }) => ({ id, label })),
+    ...(galleryImages.length ? [{ id: 'gallery', label: 'Gallery' }] : []),
+    { id: 'contact', label: 'Contact' }
+  ];
+  function showSection(id) {
+    if (!id || id === activeSection) { setMenuOpen(false); return; }
+    setSectionHistory(current => [...current, activeSection]);
+    window.history.pushState({ section: id }, '', `#${id}`);
+    setActiveSection(id);
+    setActiveDetail(null);
+    setMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function goBack() {
+    if (sectionHistory.length) window.history.back();
+    else showSection('home');
+    setActiveDetail(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  const currentGroup = groups.find(group => group.id === activeSection);
+  const currentRecords = currentGroup ? items.filter(item => item.type === currentGroup.type) : [];
+  const technologies = value => Array.isArray(value) ? value : String(value || '').split(',').map(x => x.trim()).filter(Boolean);
+  const detailSections = item => Array.isArray(item.data?.detailSections) ? item.data.detailSections : [];
+  const itemImage = item => item.data?.imageUrl && !/\.pdf($|\?)/i.test(item.data.imageUrl) ? item.data.imageUrl : '';
+  const summary = item => item.summary || item.body?.slice(0, 150) || 'Open to explore the full details.';
+  return <>
+    <header className="top">
+      <button className="brand" type="button" onClick={() => showSection('home')}>MK<span>.</span></button>
+      <button className="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>{menuOpen ? '✕' : '☰'}</button>
+      <nav className={menuOpen ? 'open' : ''} aria-label="Main navigation">
+        {navItems.map(nav => <button type="button" key={nav.id} className={activeSection === nav.id ? 'active' : ''} onClick={() => showSection(nav.id)}>{nav.label}</button>)}
+      </nav>
+      <ThemeToggle theme={theme} onToggle={onToggleTheme}/>
+    </header>
+    <main className="public-main">
+      {activeSection === 'home' && <section className="hero section-view hero-home">
+        <div className="hero-shell">
+          <div className="hero-copy">
+            <p className="eyebrow">COMPUTER SCIENCE · CYBERSECURITY · NETWORKING</p>
+            <h1>Miyawa <span>Kennedy</span></h1>
+            <h2>{profile?.data?.headline || 'Computer Science Graduate | CCFA | Cybersecurity & Network Security'}</h2>
+            <p>{profile?.summary || 'I build, support and explore technology across cybersecurity, digital forensics, network infrastructure, software development and data analytics.'}</p>
+            <div className="actions">
+              <button className="btn primary" type="button" onClick={() => showSection('projects')}>Explore my work</button>
+              <button className="btn outline" type="button" onClick={() => showSection('contact')}>Get in touch</button>
+            </div>
+            <div className="hero-meta">{visibility.location !== false && profile?.data?.location ? `${profile.data.location} · ` : ''}Available for professional opportunities</div>
+          </div>
+          <div className="hero-art">
+            {profile?.data?.profileImageUrl ? <img className="profile-portrait" src={profile.data.profileImageUrl} alt="Miyawa Kennedy"/> : <div className="orb"><span>MK</span></div>}
+            <div className="float-card"><b>CCFA</b><small>Computer Forensics</small></div>
+            <div className="float-card second"><b>SECURITY</b><small>Think · Test · Protect</small></div>
+          </div>
+        </div>
+      </section>}
+      {activeSection === 'about' && <section className="section-view content-view"><div className="section-shell"><div className="section-toolbar"><button type="button" className="section-back" onClick={goBack}>← Back</button><span className="eyebrow">01 / PROFILE</span></div><h2>About me</h2><p className="lead">{profile?.body || profile?.summary || 'A Computer Science graduate with practical exposure to ICT support, network troubleshooting, cybersecurity assessment and technical projects. Interested in building reliable systems and strengthening digital security.'}</p></div></section>}
+      {currentGroup && <section className="section-view content-view"><div className="section-shell"><div className="section-toolbar"><button type="button" className="section-back" onClick={goBack}>← Back</button><span className="eyebrow">{currentGroup.eyebrow}</span></div><h2>{currentGroup.label}</h2>
+        {currentRecords.length ? <div className="cards compact-cards">{currentRecords.map(item => <article className={`card compact-card card-${item.type}`} key={item._id}>
+          {itemImage(item) && <img className="compact-card-image" src={itemImage(item)} alt={item.title}/>}
+          {item.data?.imageUrl && item.type === 'certification' && /\.pdf($|\?)/i.test(item.data.imageUrl) && <span className="file-pill">PDF certificate</span>}
+          <div className="card-inner"><p className="tag">{item.data?.issuer || item.data?.organisation || item.data?.category || currentGroup.label}</p><h3>{item.title}</h3><p>{summary(item)}</p>
+            {item.data?.repositoryVisibility === 'Private' && <small className="muted">Private repository · Evidence available on request</small>}
+            <button type="button" className="text-link detail-trigger" onClick={() => setActiveDetail(item)}>View Details →</button>
+          </div>
+        </article>)}</div> : <p className="muted empty-state">Content will appear here once added and published in the admin panel.</p>}
+      </div></section>}
+      {activeSection === 'gallery' && galleryImages.length > 0 && <section className="section-view content-view"><div className="section-shell"><div className="section-toolbar"><button type="button" className="section-back" onClick={goBack}>← Back</button><span className="eyebrow">08 / GALLERY</span></div><h2>Technical gallery</h2><div className="public-gallery">{galleryImages.map(image => <img key={image.key} src={image.url} alt={`${image.title} gallery image`}/>)}</div></div></section>}
+      {activeSection === 'contact' && <section className="section-view content-view contact"><div className="section-shell contact-panel"><div className="section-toolbar"><button type="button" className="section-back" onClick={goBack}>← Back</button><span className="eyebrow">09 / CONTACT</span></div><h2>Let's connect.</h2><p className="contact-intro">{profile?.data?.contactDescription || 'For professional opportunities, technical collaboration and enquiries, feel free to reach out.'}</p>
+        <div className="contact-grid">
+          {visibility.email !== false && profile?.data?.email && <a className="contact-item" href={`mailto:${profile.data.email}`}><span className="contact-icon email-icon"><ContactIcon type="email" /></span><span className="contact-copy"><small>Email</small><strong>{profile.data.email}</strong></span></a>}
+          {visibility.phone !== false && profile?.data?.phone && <a className="contact-item" href={`tel:${String(profile.data.phone).replace(/[^+\d]/g, '')}`}><span className="contact-icon phone-icon"><ContactIcon type="phone" /></span><span className="contact-copy"><small>Phone</small><strong>{profile.data.phone}</strong></span></a>}
+          {visibility.location !== false && profile?.data?.location && <div className="contact-item contact-location"><span className="contact-icon location-icon"><ContactIcon type="location" /></span><span className="contact-copy"><small>Location</small><strong>{profile.data.location}</strong></span></div>}
+        </div>
+        {(visibility.linkedin !== false && profile?.data?.linkedin || visibility.github !== false && profile?.data?.github) && <div className="contact-links">
+          {visibility.linkedin !== false && profile?.data?.linkedin && <a className="social-contact linkedin-contact" href={profile.data.linkedin} target="_blank" rel="noopener noreferrer"><ContactIcon type="linkedin" /><span>LinkedIn</span></a>}
+          {visibility.github !== false && profile?.data?.github && <a className="social-contact github-contact" href={profile.data.github} target="_blank" rel="noopener noreferrer"><ContactIcon type="github" /><span>GitHub</span></a>}
         </div>}
-      </div>
-      {(visibility.linkedin !== false && profile?.data?.linkedin || visibility.github !== false && profile?.data?.github) && <div className="contact-links">
-        {visibility.linkedin !== false && profile?.data?.linkedin && <a className="social-contact linkedin-contact" href={profile.data.linkedin} target="_blank" rel="noopener noreferrer"><ContactIcon type="linkedin" /><span>LinkedIn</span></a>}
-        {visibility.github !== false && profile?.data?.github && <a className="social-contact github-contact" href={profile.data.github} target="_blank" rel="noopener noreferrer"><ContactIcon type="github" /><span>GitHub</span></a>}
-      </div>}
-    </div></section></main><footer>© {new Date().getFullYear()} Miyawa Kennedy · Built with purpose.</footer></>;
+      </div></section>}
+      {error && <div className="notice notice-wrap">{error} Add and publish your profile content from the admin panel when the API is running.</div>}
+    </main>
+    <footer>© {new Date().getFullYear()} Miyawa Kennedy · Built with purpose.</footer>
+    {activeDetail && <div className="expertise-backdrop detail-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setActiveDetail(null); }}><section className="expertise-modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" aria-describedby="detail-modal-summary">
+      <button type="button" className="modal-close" aria-label="Close details" onClick={() => setActiveDetail(null)}>×</button>
+      <p className="eyebrow">{activeDetail.type?.toUpperCase() || 'PORTFOLIO DETAILS'}</p><h2 id="detail-modal-title">{activeDetail.title}</h2><div className="modal-accent"/>
+      {activeDetail.summary && <p className="modal-intro" id="detail-modal-summary">{activeDetail.summary}</p>}
+      {activeDetail.body && <div className="modal-description">{activeDetail.body.split('\n').map((line, i) => <p key={i}>{line}</p>)}</div>}
+      {activeDetail.data?.issuer && <p className="detail-meta"><strong>Issuer:</strong> {activeDetail.data.issuer}</p>}
+      {activeDetail.data?.organisation && <p className="detail-meta"><strong>Organisation:</strong> {activeDetail.data.organisation}</p>}
+      {activeDetail.data?.category && <p className="detail-meta"><strong>Category:</strong> {activeDetail.data.category}</p>}
+      {activeDetail.data?.issueDate && <p className="detail-meta"><strong>Date:</strong> {activeDetail.data.issueDate}</p>}
+      {activeDetail.data?.credentialId && <p className="detail-meta"><strong>Credential ID:</strong> {activeDetail.data.credentialId}</p>}
+      {activeDetail.data?.contribution && <div className="modal-detail-section"><h3>Contribution</h3><p>{activeDetail.data.contribution}</p></div>}
+      {detailSections(activeDetail).map((section, i) => <div className="modal-detail-section" key={i}><h3>{section.heading || section.title || `Details ${i + 1}`}</h3>{section.description && <p>{section.description}</p>}{Array.isArray(section.items) && <ul>{section.items.map((entry, j) => <li key={j}>{entry}</li>)}</ul>}</div>)}
+      {activeDetail.data?.technologies && <div className="modal-detail-section"><h3>Tools & technologies</h3><div className="chips">{technologies(activeDetail.data.technologies).map((t, i) => <span key={`${t}-${i}`}>{t}</span>)}</div></div>}
+      {activeDetail.data?.repositoryVisibility === 'Private' && <p className="detail-meta">Private repository · Selected evidence available on request.</p>}
+      {activeDetail.data?.imageUrl && (/\.pdf($|\?)/i.test(activeDetail.data.imageUrl) ? <a className="text-link" href={activeDetail.data.imageUrl} target="_blank" rel="noreferrer">Open certificate PDF ↗</a> : <img className="detail-feature-image" src={activeDetail.data.imageUrl} alt={`${activeDetail.title} visual`}/>)}
+      {Array.isArray(activeDetail.data?.galleryImages) && activeDetail.data.galleryImages.length > 0 && <div className="detail-gallery">{activeDetail.data.galleryImages.map((url, i) => <img key={`${url}-${i}`} src={url} alt={`${activeDetail.title} image ${i + 1}`}/>)}</div>}
+      {activeDetail.data?.url && <a className="text-link detail-external-link" href={activeDetail.data.url} target="_blank" rel="noreferrer">Open related link ↗</a>}
+    </section></div>}
+  </>;
 }
 
 function AdminPage({ theme, onToggleTheme }) {
