@@ -1,0 +1,11 @@
+# Local Pages Functions secrets. Copy to .dev.vars and fill in your values.
+JWT_SECRET=replace-with-a-random-secret-at-least-32-characters
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=replace-with-a-unique-password-at-least-14-characters
+SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-secret
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+Ak7f1WdEf04YtygZ
+K3nn3dy@portfoli

@@ -1,0 +1,14 @@
+{
+  "name": "miyawa-portfolio-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:client": "npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "dev": "npm run build && wrangler pages dev client/dist",
+    "deploy": "npm run build && wrangler pages deploy client/dist --project-name=miyawa-portfolio"
+  },
+  "devDependencies": {
+    "wrangler": "^4.50.0"
+  }
+}
