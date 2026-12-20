@@ -1,4 +1,4 @@
-const TYPES = new Set(['profile','education','project','certification','experience','skill','activity']);
+const TYPES = new Set(['profile','education','project','certification','experience','skill','activity','writeup','gallery','gallery-category']);
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {
   status, headers: {'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', ...headers}
 });
@@ -107,7 +107,7 @@ function validContent(input, partial=false) {
   if (!partial || 'type' in input) if (!TYPES.has(input.type)) return false;
   if (!partial || 'title' in input) if (typeof input.title!=='string' || !input.title.trim() || input.title.trim().length>140) return false;
   if ('summary' in input && (typeof input.summary!=='string' || input.summary.length>500)) return false;
-  if ('body' in input && (typeof input.body!=='string' || input.body.length>12000)) return false;
+  if ('body' in input && (typeof input.body!=='string' || input.body.length>1000000)) return false;
   if ('data' in input && (!input.data || typeof input.data!=='object' || Array.isArray(input.data))) return false;
   return true;
 }
@@ -219,7 +219,7 @@ async function handle(request, env) {
         const input=await bodyJson(request);
         if(!validContent(input,true)) return json({message:'Invalid content.'},400);
         const next={type:input.type??old.type,title:input.title?.trim()??old.title,summary:input.summary??old.summary,body:input.body??old.body,data:input.data??old.data??{}};
-        if(!TYPES.has(next.type)||!next.title||next.title.length>140||next.summary.length>500||next.body.length>12000) return json({message:'Invalid content.'},400);
+        if(!TYPES.has(next.type)||!next.title||next.title.length>140||next.summary.length>500||next.body.length>1000000) return json({message:'Invalid content.'},400);
         const stamp=now();
         const rows=await db(env,'content',{method:'PATCH',query:`id=eq.${encodeURIComponent(itemId)}&select=*`,prefer:'return=representation',
           body:{type:next.type,title:next.title,summary:next.summary,body:next.body,data:next.data,updated_at:stamp}});

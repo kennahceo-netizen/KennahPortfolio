@@ -9,7 +9,7 @@ create table if not exists public.admins (
 
 create table if not exists public.content (
   id text primary key,
-  type text not null check (type in ('profile','education','project','certification','experience','skill','activity')),
+  type text not null check (type in ('profile','education','project','certification','experience','skill','activity','writeup','gallery','gallery-category')),
   title text not null,
   summary text not null default '',
   body text not null default '',
